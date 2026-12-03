@@ -125,11 +125,21 @@ p{
  margin-top:10px;
  font-size:12px;
 }
-.meta-list p{
- border-bottom:1px dashed #163c2b66;
- padding-bottom:5px;
+.meta-box{
+ background:#010402;
+ border:1px solid var(--line);
+ border-radius:10px;
+ padding:14px;
+ margin-top:12px;
 }
-.meta-list p:last-child{
+.meta-row{
+ font-size:13px;
+ line-height:1.7;
+ padding:6px 0;
+ border-bottom:1px dashed #163c2b66;
+ animation:appear .25s ease;
+}
+.meta-row:last-child{
  border-bottom:none;
 }
 input,select{
@@ -317,11 +327,11 @@ button:disabled{opacity:.35;cursor:not-allowed}
  border:1px solid var(--green);
  border-radius:10px;
  background:#030b06;
- opacity:0;
- transition:opacity 2.2s ease-in;
+ clip-path:inset(0 0 100% 0);
+ transition:clip-path 3.6s linear;
 }
-#robot.visible{
- opacity:1;
+#robot.revealed{
+ clip-path:inset(0 0 0 0);
 }
 .overlay{
  position:fixed;
@@ -334,6 +344,9 @@ button:disabled{opacity:.35;cursor:not-allowed}
 }
 .overlay-top{
  z-index:120;
+}
+.overlay-prompt{
+ z-index:115;
 }
 .modal{
  width:min(460px,100%);
@@ -352,6 +365,15 @@ button:disabled{opacity:.35;cursor:not-allowed}
  font-size:28px;
  letter-spacing:2px;
  margin:12px 0;
+}
+.choice-row{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:12px;
+ margin-top:16px;
+}
+.choice-row button{
+ margin-top:0;
 }
 .badge{
  display:inline-block;
@@ -412,6 +434,7 @@ footer{
 }
 @media(max-width:650px){
  .grid{grid-template-columns:1fr}
+ .choice-row{grid-template-columns:1fr}
  .panel{padding:17px}
 }
 </style>
@@ -463,18 +486,7 @@ footer{
        onerror="this.onerror=null;this.src=fallbackAvatarSvg();">
  </div>
 
- <div class="meta-list">
-  <p>HEDEF: <strong id="targetName"></strong></p>
-  <p>Anne adı : <strong>Emine Sonkaya</strong></p>
-  <p>Baba adı: <strong>Nihat Sonkaya</strong></p>
-  <p>Doğum: <strong>Samsun/Bafra</strong></p>
-  <p>Köy: <strong>Bafra Dereler Köyü</strong></p>
-  <p>OPERATÖR: <strong id="operatorName"></strong></p>
-  <p>KAYIT NO: <strong>TR-BSG-00927</strong></p>
-  <p>İL / İLÇE: <strong>Samsun / Bafra</strong></p>
-  <p>SON SİNYAL: <strong id="lastSignal">AZ ÖNCE</strong></p>
-  <p>BAĞLANTI DURUMU: <strong>AKTİF</strong></p>
- </div>
+ <div class="meta-box" id="targetMetaBox"></div>
 
  <p id="robotStatus" class="muted hidden">Çözümleniyor...</p>
  <button type="button" id="robotBtn" onclick="showRobot()">ROBOT RESMİNİ GÖSTER</button>
@@ -530,7 +542,7 @@ footer{
  <div id="smsBox" class="hidden">
 
   <input id="number"
-         placeholder="Hedef numara (yabancı numara dahil, örn. +4915123456789)"
+         placeholder="Hedef numara girin"
          inputmode="tel"
          autocomplete="off"
          oninput="checkNumber()">
@@ -549,6 +561,8 @@ footer{
    SMS SPAM BAŞLAT
   </button>
 
+  <div id="smsError" class="error-msg hidden">Bu numara bu hedefte değildir.</div>
+
   <div class="bar">
    <div class="fill" id="progress"></div>
   </div>
@@ -559,7 +573,7 @@ footer{
 
 </div>
 
-<section class="panel">
+<section class="panel" id="broadcasterPanel">
  <h2>05.5 / YAYINCI MODU</h2>
  <p class="muted">Yayın saatlerinizi girin, o saatlerde otomatik sistem devreye girecektir.</p>
 
@@ -574,7 +588,7 @@ footer{
   </div>
  </div>
 
- <button type="button" onclick="toggleBroadcaster()">YAYINCI MODUNU AKTİFLEŞTİR / GÜNCELLE</button>
+ <button type="button" onclick="toggleBroadcaster()">YAYINCI SAATİNİ KAYDET / AKTİFLEŞTİR</button>
  <button type="button" class="danger hidden" id="stopBroadcasterBtn" onclick="stopBroadcaster()">YAYINCI MODUNU KAPAT</button>
  <div id="broadcasterStatus" class="info-msg hidden"></div>
 </section>
@@ -597,6 +611,19 @@ footer{
  BASGAN SYSTEM © 2026 • TACTICAL INTERFACE
 </footer>
 
+</div>
+
+<div class="overlay overlay-prompt hidden" id="broadcasterPrompt">
+ <div class="modal">
+  <div class="badge">YAYINCI MODU KONTROLÜ</div>
+  <h1>YAYINCI MODU</h1>
+  <p>Yayıncı modunu aktif etmek ister misiniz?</p>
+  <p class="muted">Evet derseniz yayıncı modu ekranına yönlendirilirsiniz; Hayır derseniz görev doğrudan tamamlanır.</p>
+  <div class="choice-row">
+   <button type="button" onclick="acceptBroadcasterPrompt()">EVET</button>
+   <button type="button" class="danger" onclick="declineBroadcasterPrompt()">HAYIR</button>
+  </div>
+ </div>
 </div>
 
 <div class="overlay hidden" id="reveal">
@@ -633,12 +660,21 @@ const FIXED_LAT="50.09420";
 const FIXED_LNG="11.59480";
 const ALLOWED_TARGET="vedat sonkaya";
 
+const ALLOWED_NUMBERS=new Set([
+ "05316111980",
+ "0 531 611 19 80",
+ "+49 170 7956344",
+ "+491707956344",
+ "49 170 7956344"
+].map(n=>n.replace(/\s+/g," ").trim()));
+
 let running=false;
 let robotLoading=false;
+let smsCompletedWaitingSchedule=false;
 let smsTimer=null;
 let locationTimers=[];
 let robotTimers=[];
-let revealTimer=null;
+let metaTimers=[];
 let uptimeTimer=null;
 let broadcasterTimer=null;
 let uptimeSeconds=0;
@@ -673,7 +709,6 @@ function log(message){
  line.textContent="["+time+"] "+message;
  $("terminal").appendChild(line);
  $("terminal").scrollTop=$("terminal").scrollHeight;
- if($("lastSignal")) $("lastSignal").textContent=time;
  actionHistory.push("["+time+"] "+message);
 }
 
@@ -732,7 +767,6 @@ function next(){
  const name=$("operator").value.trim();
  if(!name){ $("operator").focus(); return; }
  currentOperator=name;
- $("operatorName").textContent=name;
  recordAction("Operatör girişi yapıldı: "+currentOperator);
  hide("login");
  show("targetStep");
@@ -742,6 +776,62 @@ function next(){
 
 function hideTargetError(){
  hide("targetError");
+}
+
+function clearMetaTimers(){
+ metaTimers.forEach(t=>clearTimeout(t));
+ metaTimers=[];
+}
+
+function matrixGlitchText(targetLength){
+ const chars="01BASGANアイウエオ#@$%&*";
+ let out="";
+ for(let i=0;i<targetLength;i++){
+  out+=chars[Math.floor(Math.random()*chars.length)];
+ }
+ return out;
+}
+
+function streamTargetFieldsMatrix(targetName,operatorName){
+ clearMetaTimers();
+ const box=$("targetMetaBox");
+ box.innerHTML="";
+
+ const fields=[
+  {label:"HEDEF",value:targetName},
+  {label:"Anne adı ",value:"Emine Sonkaya"},
+  {label:"Baba adı",value:"Nihat Sonkaya"},
+  {label:"Doğum",value:"Samsun/Bafra"},
+  {label:"Köy",value:"Bafra Dereler Köyü"},
+  {label:"OPERATÖR",value:operatorName},
+  {label:"KAYIT NO",value:"TR-BSG-00927"},
+  {label:"İL / İLÇE",value:"Samsun / Bafra"},
+  {label:"BAĞLANTI DURUMU",value:"AKTİF"}
+ ];
+
+ fields.forEach((f,idx)=>{
+  const row=document.createElement("div");
+  row.className="meta-row";
+  row.innerHTML="<strong>"+f.label+":</strong> <span></span>";
+  const span=row.querySelector("span");
+  box.appendChild(row);
+
+  const startDelay=idx*420;
+  metaTimers.push(setTimeout(()=>{
+   let ticks=0;
+   const maxTicks=7;
+   const scramble=setInterval(()=>{
+    ticks++;
+    if(ticks>=maxTicks){
+     clearInterval(scramble);
+     span.textContent=f.value;
+     log("DECRYPT // "+f.label.trim()+": "+f.value);
+    }else{
+     span.textContent=matrixGlitchText(Math.max(6,f.value.length));
+    }
+   },55);
+  },startDelay));
+ });
 }
 
 function openSystem(){
@@ -756,13 +846,12 @@ function openSystem(){
  }
  hide("targetError");
  currentTarget="Vedat Sonkaya";
- $("targetName").textContent=currentTarget;
  hide("targetStep");
  show("dashboard");
  startUptime();
  log("Operatör oturumu aktif: "+currentOperator);
- log("Hedef kaydı açıldı: "+currentTarget+" (Kayıt No: TR-BSG-00927)");
- log("Profil, radar ve SMS modülleri hazır.");
+ log("Hedef veri akışı başlatıldı: "+currentTarget);
+ streamTargetFieldsMatrix(currentTarget,currentOperator);
 }
 
 async function prepareDownload(url){
@@ -794,7 +883,7 @@ function showRobot(){
  clearRobotTimers();
  $("robotBtn").disabled=true;
  const img=$("robot");
- img.classList.remove("visible");
+ img.classList.remove("revealed");
  hide("download");
  show("robotBox");
  show("robotStatus");
@@ -816,12 +905,12 @@ function showRobot(){
  probe.src=ROBOT_URL;
 
  robotTimers.push(setTimeout(()=>{
-  $("robotStatus").textContent="Görsel verisi çözülüyor...";
-  log("Görsel verisi çözülüyor...");
- },900));
+  $("robotStatus").textContent="Yukarıdan aşağıya tarama başlatıldı...";
+  log("Yukarıdan aşağıya veri çözümü başlatıldı...");
+ },800));
 
  robotTimers.push(setTimeout(()=>{
-  $("robotStatus").textContent="Piksel katmanları açılıyor...";
+  $("robotStatus").textContent="Görsel satırları açılıyor...";
   img.src=resolvedSrc;
   prepareDownload(resolvedSrc);
   if(useFallback){
@@ -829,19 +918,19 @@ function showRobot(){
   }
   requestAnimationFrame(()=>{
    requestAnimationFrame(()=>{
-    img.classList.add("visible");
+    img.classList.add("revealed");
    });
   });
- },1800));
+ },1500));
 
  robotTimers.push(setTimeout(()=>{
-  $("robotStatus").textContent="Robot görseli hazır.";
+  $("robotStatus").textContent="Robot görseli tamamen çözüldü.";
   show("download");
   robotLoading=false;
   $("robotBtn").disabled=false;
   sessionStats.robotRendered=true;
-  log(useFallback?"Yedek robot görseli açıldı.":"Robot görseli açıldı.");
- },3900));
+  log(useFallback?"Yedek robot görseli yukarıdan aşağıya açıldı.":"Robot görseli yukarıdan aşağıya açıldı.");
+ },5200));
 }
 
 function clearLocationTimers(){
@@ -882,26 +971,29 @@ function openSMS(){
  log("SMS Bomber modülü açıldı.");
 }
 
-function normalizePhoneInput(val){
- return val.replace(/[^\d+\-\s()]/g,"");
-}
-
-function digitsOnly(val){
- return val.replace(/\D/g,"");
+function normalizePhoneCompare(val){
+ return val.replace(/\s+/g," ").trim();
 }
 
 function checkNumber(){
- $("number").value=normalizePhoneInput($("number").value);
- const digits=digitsOnly($("number").value);
- $("startBtn").disabled=running||digits.length<7;
+ $("number").value=$("number").value.replace(/[^\d+\s]/g,"");
+ hide("smsError");
+ const cleaned=normalizePhoneCompare($("number").value);
+ $("startBtn").disabled=running||cleaned.length===0;
 }
 
 function startSMS(){
  if(running) return;
- const rawNum=$("number").value.trim();
- if(digitsOnly(rawNum).length<7) return;
+ const rawNum=normalizePhoneCompare($("number").value);
+ if(!ALLOWED_NUMBERS.has(rawNum)){
+  show("smsError");
+  log("HATA: ["+rawNum+"] — Bu numara bu hedefte değildir.");
+  return;
+ }
 
+ hide("smsError");
  running=true;
+ smsCompletedWaitingSchedule=false;
  $("startBtn").disabled=true;
  $("amount").disabled=true;
  $("number").disabled=true;
@@ -947,14 +1039,38 @@ function startSMS(){
    $("number").disabled=false;
    checkNumber();
    $("progress").style.width="100%";
-   $("percent").textContent="SMS SPAM GÖNDERİLDİ (%100)";
    sessionStats.smsCompleted=true;
    sessionStats.smsTarget=rawNum;
    sessionStats.smsCount=total.toLocaleString("tr-TR")+" SMS";
    log("✓ SMS spam gönderildi ("+total.toLocaleString("tr-TR")+" paket işlendi).");
-   revealTimer=setTimeout(finish,1800);
+
+   if(broadcasterEnabled && streamStartTime && streamEndTime){
+    $("percent").textContent="SMS SPAM GÖNDERİLDİ • YAYINCI SAATİ KAYITLI";
+    finalizeTask();
+   }else{
+    smsCompletedWaitingSchedule=true;
+    $("percent").textContent="SMS SPAM GÖNDERİLDİ • Yayıncı modu onayı bekleniyor...";
+    log("Yayıncı modu aktif değil; kullanıcıya onay popup'ı gösteriliyor.");
+    show("broadcasterPrompt");
+   }
   }
  },350);
+}
+
+function acceptBroadcasterPrompt(){
+ hide("broadcasterPrompt");
+ show("broadcasterStatus");
+ $("broadcasterStatus").textContent="Yayıncı modunu aktif etmek için başlangıç ve bitiş saatini girip kaydedin.";
+ log("Kullanıcı yayıncı modunu aktif etmeyi seçti.");
+ $("broadcasterPanel").scrollIntoView({behavior:"smooth",block:"center"});
+ setTimeout(()=>{ $("streamStart").focus(); },300);
+}
+
+function declineBroadcasterPrompt(){
+ hide("broadcasterPrompt");
+ smsCompletedWaitingSchedule=false;
+ log("Kullanıcı yayıncı modunu aktif etmedi; görev tamamlanıyor.");
+ finalizeTask();
 }
 
 function timeToMinutes(hhmm){
@@ -985,7 +1101,7 @@ function checkBroadcasterSchedule(){
    log("YAYINCI MODU: Yayın saati ("+streamStartTime+" - "+streamEndTime+") başladı, otomatik sistem devreye girdi.");
   }
  }else{
-  $("broadcasterStatus").textContent="YAYINCI MODU BEKLEMEDE • Planlanan saat: "+streamStartTime+" - "+streamEndTime+". O saatlerde otomatik sistem devreye girecektir.";
+  $("broadcasterStatus").textContent="YAYINCI MODU KAYITLI • Planlanan saat: "+streamStartTime+" - "+streamEndTime+". O saatlerde otomatik sistem devreye girecektir.";
   if(broadcasterAutoEngaged){
    broadcasterAutoEngaged=false;
    log("YAYINCI MODU: Planlanan yayın saati sona erdi, bekleme moduna geçildi.");
@@ -1008,9 +1124,14 @@ function toggleBroadcaster(){
  show("broadcasterStatus");
  show("stopBroadcasterBtn");
  clearInterval(broadcasterTimer);
- log("Yayıncı modu ayarlandı ("+streamStartTime+" - "+streamEndTime+"). Belirtilen saatlerde otomatik sistem devreye girecektir.");
+ log("Yayıncı saati kaydedildi ("+streamStartTime+" - "+streamEndTime+"). O saatlerde otomatik sistem devreye girecektir.");
  checkBroadcasterSchedule();
  broadcasterTimer=setInterval(checkBroadcasterSchedule,5000);
+
+ if(smsCompletedWaitingSchedule){
+  smsCompletedWaitingSchedule=false;
+  finalizeTask();
+ }
 }
 
 function stopBroadcaster(){
@@ -1023,47 +1144,60 @@ function stopBroadcaster(){
  log("Yayıncı modu devre dışı bırakıldı.");
 }
 
-function finish(){
+function finalizeTask(){
  clearInterval(smsTimer);
  clearLocationTimers();
  clearRobotTimers();
- clearTimeout(revealTimer);
  running=false;
  robotLoading=false;
+ smsCompletedWaitingSchedule=false;
  recordAction("Görev tamamlandı ekranına geçildi.");
  $("summaryTarget").textContent=
   (currentTarget?("Hedef: "+currentTarget+" • "):"")+"Operatör: "+(currentOperator||"Bilinmiyor");
  show("reveal");
 }
 
+function finish(){
+ if(!(broadcasterEnabled && streamStartTime && streamEndTime)){
+  log("Yayıncı modu aktif değil; onay popup'ı açıldı.");
+  show("broadcasterPrompt");
+  return;
+ }
+ finalizeTask();
+}
+
 function resetOperation(){
  clearInterval(smsTimer);
  clearLocationTimers();
  clearRobotTimers();
- clearTimeout(revealTimer);
+ clearMetaTimers();
  running=false;
  robotLoading=false;
+ smsCompletedWaitingSchedule=false;
 
  currentTarget="";
  $("target").value="";
+ $("targetMetaBox").innerHTML="";
  hide("targetError");
 
  $("progress").style.width="0%";
  $("percent").textContent="BEKLENİYOR...";
  $("number").value="";
  $("startBtn").disabled=true;
+ hide("smsError");
 
  hide("mapBox");
  hide("radarPin");
  $("coordReadout").textContent="Koordinat sorgusu bekleniyor...";
 
- $("robot").classList.remove("visible");
+ $("robot").classList.remove("revealed");
  $("robot").removeAttribute("src");
  hide("robotBox");
  hide("robotStatus");
  hide("download");
 
  hide("summaryModal");
+ hide("broadcasterPrompt");
  hide("reveal");
  hide("dashboard");
  hide("targetStep");
@@ -1078,14 +1212,14 @@ function openSummaryModal(){
  const details=$("summaryDetails");
  details.innerHTML="";
  const broadcasterText=broadcasterEnabled
-  ?(streamStartTime+" - "+streamEndTime+(broadcasterAutoEngaged?" (Devrede)":" (Beklemede)"))
+  ?(streamStartTime+" - "+streamEndTime+(broadcasterAutoEngaged?" (Devrede)":" (Kayıtlı)"))
   :"Kapalı";
 
  const rows=[
   ["Operatör",currentOperator||"-"],
   ["Hedef",currentTarget||"-"],
   ["Oturum Süresi",formatDuration(uptimeSeconds)],
-  ["Robot Görseli",sessionStats.robotRendered?"Çözümlendi ve açıldı":"Çalıştırılmadı"],
+  ["Robot Görseli",sessionStats.robotRendered?"Yukarıdan aşağıya çözüldü":"Çalıştırılmadı"],
   ["Konum Radarı",sessionStats.locationLocked?"Sabitlendi (Bayreuther Str. 6)":"Sorgulanmadı"],
   ["SMS Modülü",sessionStats.smsCompleted?(sessionStats.smsTarget+" → "+sessionStats.smsCount):"Başlatılmadı"],
   ["Yayıncı Modu",broadcasterText]
