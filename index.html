@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#030806">
+<title>BASGAN HACK SYSTEM</title>
+
+<style>
+:root{
+ --green:#00ff91;
+ --red:#ff304f;
+ --bg:#030806;
+ --panel:#07110d;
+ --muted:#698c7b;
+ --line:#163c2b;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:var(--bg);
+ color:var(--green);
+ font-family:Consolas,monospace;
+ min-height:100vh;
+}
+#matrix{
+ position:fixed;
+ inset:0;
+ width:100%;
+ height:100%;
+ opacity:.16;
+ z-index:-1;
+ pointer-events:none;
+}
+.wrap{
+ width:min(1000px,94%);
+ margin:auto;
+ padding:20px 0 50px;
+}
+header{
+ text-align:center;
+ padding:25px 10px;
+ border-bottom:1px solid var(--line);
+}
+.logo{
+ font-size:clamp(24px,5vw,42px);
+ font-weight:900;
+ letter-spacing:3px;
+ text-shadow:0 0 22px #00ff9180;
+}
+.sub{
+ font-size:11px;
+ letter-spacing:4px;
+ color:var(--muted);
+ margin-top:12px;
+}
+.telemetry{
+ display:flex;
+ flex-wrap:wrap;
+ justify-content:center;
+ gap:10px;
+ margin-top:16px;
+}
+.status{
+ display:inline-flex;
+ align-items:center;
+ gap:6px;
+ font-size:11px;
+ border:1px solid var(--line);
+ border-radius:30px;
+ padding:8px 14px;
+ background:rgba(7,17,13,.85);
+}
+.dot{
+ display:inline-block;
+ width:8px;height:8px;
+ background:var(--green);
+ border-radius:50%;
+ box-shadow:0 0 12px var(--green);
+ animation:blink 1s infinite;
+}
+.panel{
+ background:rgba(7,17,13,.96);
+ border:1px solid var(--line);
+ padding:22px;
+ border-radius:14px;
+ margin-top:18px;
+ box-shadow:0 10px 40px #0008;
+}
+h2{
+ font-size:16px;
+ letter-spacing:2px;
+ margin:0 0 18px;
+}
+.panel-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ margin-bottom:14px;
+}
+.panel-head h2{
+ margin:0;
+}
+p{
+ font-size:13px;
+ line-height:1.7;
+ margin:6px 0;
+}
+.error-msg{
+ color:var(--red);
+ border:1px solid var(--red);
+ background:#ff304f12;
+ border-radius:8px;
+ padding:12px 14px;
+ margin-top:10px;
+ font-size:12px;
+}
+.info-msg{
+ color:var(--green);
+ border:1px solid var(--line);
+ background:#00ff910d;
+ border-radius:8px;
+ padding:10px 12px;
+ margin-top:10px;
+ font-size:12px;
+}
+.meta-list p{
+ border-bottom:1px dashed #163c2b66;
+ padding-bottom:5px;
+}
+.meta-list p:last-child{
+ border-bottom:none;
+}
+input,select{
+ width:100%;
+ background:#020805;
+ border:1px solid var(--line);
+ border-radius:8px;
+ padding:15px;
+ color:var(--green);
+ font:inherit;
+ outline:none;
+ margin:8px 0;
+}
+input:focus,select:focus{
+ border-color:var(--green);
+ box-shadow:0 0 12px #00ff9120;
+}
+button,.btn{
+ width:100%;
+ display:block;
+ background:#00ff9110;
+ border:1px solid var(--green);
+ color:var(--green);
+ padding:14px;
+ border-radius:8px;
+ font:700 13px Consolas,monospace;
+ letter-spacing:1px;
+ cursor:pointer;
+ margin-top:12px;
+ text-align:center;
+ text-decoration:none;
+ transition:background .15s,transform .1s;
+}
+.btn-sm{
+ width:auto;
+ margin-top:0;
+ padding:8px 12px;
+ font-size:11px;
+}
+button:hover:not(:disabled),.btn:hover{
+ background:#00ff9128;
+}
+button:active:not(:disabled),.btn:active{
+ transform:scale(.99);
+}
+button:disabled{opacity:.35;cursor:not-allowed}
+.danger{
+ color:var(--red);
+ border-color:var(--red);
+ background:#ff304f10;
+}
+.danger:hover:not(:disabled){
+ background:#ff304f26;
+}
+.hidden{display:none!important}
+.grid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:16px;
+}
+.muted{color:var(--muted)}
+.avatar{
+ width:140px;
+ height:140px;
+ margin:12px auto;
+ border:1px solid var(--green);
+ border-radius:15px;
+ overflow:hidden;
+ background:#001a10;
+ box-shadow:0 0 30px #00ff9115;
+}
+.avatar img{
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ display:block;
+}
+.terminal{
+ background:#010402;
+ border:1px solid var(--line);
+ border-radius:8px;
+ height:240px;
+ overflow:auto;
+ padding:14px;
+ font-size:12px;
+ line-height:1.9;
+ overflow-wrap:anywhere;
+}
+.terminal div{animation:appear .2s}
+.bar{
+ height:14px;
+ border-radius:20px;
+ background:#13271c;
+ overflow:hidden;
+ margin:18px 0 12px;
+ border:1px solid var(--line);
+}
+.fill{
+ width:0%;
+ height:100%;
+ background:var(--green);
+ box-shadow:0 0 15px var(--green);
+ transition:width .35s linear;
+}
+.radar{
+ width:210px;height:210px;
+ border:1px solid var(--green);
+ border-radius:50%;
+ margin:20px auto;
+ position:relative;
+ overflow:hidden;
+ background:
+ repeating-radial-gradient(circle,
+ transparent 0 32px,#00ff9130 33px 34px),
+ linear-gradient(90deg,transparent 49.7%,#00ff9140 50%,transparent 50.3%),
+ linear-gradient(0deg,transparent 49.7%,#00ff9140 50%,transparent 50.3%);
+}
+.sweep{
+ position:absolute;
+ inset:0;
+ background:conic-gradient(
+ from 0deg,transparent 70%,#00ff9160);
+ animation:rotate 2s linear infinite;
+}
+.pin{
+ position:absolute;
+ left:62%;top:36%;
+ width:14px;height:14px;
+ margin:-7px 0 0 -7px;
+ border-radius:50%;
+ background:var(--red);
+ box-shadow:0 0 20px var(--red);
+ animation:pulse 1.4s infinite;
+}
+.target-ring{
+ position:absolute;
+ left:62%;top:36%;
+ width:44px;height:44px;
+ margin:-22px 0 0 -22px;
+ border:1px solid var(--red);
+ border-radius:50%;
+ background:#ff304f14;
+ pointer-events:none;
+}
+.map{
+ position:relative;
+ height:210px;
+ overflow:hidden;
+ border:1px solid var(--line);
+ border-radius:10px;
+ background:
+ repeating-linear-gradient(35deg,
+ transparent 0 35px,#1b3b2a 36px 40px,
+ transparent 41px 75px),
+ repeating-linear-gradient(125deg,
+ #07130d 0 50px,#294335 51px 57px,
+ #07130d 58px 100px);
+}
+.maplabel{
+ position:absolute;
+ bottom:12px;left:12px;
+ font-size:11px;
+ background:#020805e6;
+ border:1px solid var(--line);
+ border-radius:6px;
+ padding:8px 10px;
+}
+.mapscale{
+ position:absolute;
+ bottom:12px;right:12px;
+ font-size:10px;
+ color:var(--muted);
+ background:#020805e6;
+ border:1px solid var(--line);
+ border-radius:6px;
+ padding:6px 8px;
+}
+#robot{
+ width:100%;
+ max-width:300px;
+ max-height:300px;
+ object-fit:contain;
+ display:block;
+ margin:15px auto;
+ border:1px solid var(--green);
+ border-radius:10px;
+ background:#030b06;
+ opacity:0;
+ transition:opacity 2.2s ease-in;
+}
+#robot.visible{
+ opacity:1;
+}
+.overlay{
+ position:fixed;
+ inset:0;
+ background:#000e;
+ z-index:100;
+ display:grid;
+ place-items:center;
+ padding:20px;
+}
+.overlay-top{
+ z-index:120;
+}
+.modal{
+ width:min(460px,100%);
+ background:#07110d;
+ border:1px solid var(--green);
+ border-radius:18px;
+ padding:28px;
+ text-align:center;
+ box-shadow:0 0 60px #00ff9130;
+}
+.modal-wide{
+ width:min(580px,100%);
+ text-align:left;
+}
+.modal h1{
+ font-size:28px;
+ letter-spacing:2px;
+ margin:12px 0;
+}
+.badge{
+ display:inline-block;
+ font-size:11px;
+ letter-spacing:2px;
+ padding:6px 12px;
+ border:1px solid var(--green);
+ border-radius:20px;
+ background:#00ff9114;
+}
+.summary-grid{
+ border:1px solid var(--line);
+ border-radius:10px;
+ background:#030906;
+ padding:12px 14px;
+ margin:14px 0;
+ font-size:12px;
+}
+.summary-grid div{
+ padding:5px 0;
+ border-bottom:1px dashed #163c2b66;
+}
+.summary-grid div:last-child{
+ border-bottom:none;
+}
+.summary-log{
+ background:#010402;
+ border:1px solid var(--line);
+ border-radius:8px;
+ max-height:210px;
+ overflow:auto;
+ padding:12px;
+ font-size:11px;
+ line-height:1.8;
+}
+.summary-log div{
+ padding:2px 0;
+ border-bottom:1px dashed #163c2b44;
+}
+.summary-log div:last-child{
+ border-bottom:none;
+}
+footer{
+ text-align:center;
+ color:var(--muted);
+ font-size:10px;
+ margin-top:25px;
+ letter-spacing:2px;
+}
+@keyframes rotate{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:.3}}
+@keyframes pulse{
+ 50%{box-shadow:0 0 0 14px #ff304f00}
+}
+@keyframes appear{
+ from{opacity:0;transform:translateY(5px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@media(max-width:650px){
+ .grid{grid-template-columns:1fr}
+ .panel{padding:17px}
+}
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+
+<div class="wrap">
+
+<header>
+ <div class="logo">BASGAN HACK SYSTEM</div>
+ <div class="sub">CYBER INTERFACE // V1.0</div>
+ <div class="telemetry">
+  <div class="status">
+   <span class="dot"></span>
+   SYSTEM ONLINE • <span id="pingVal">24 ms</span>
+  </div>
+  <div class="status">TLS 1.3 / AES-256</div>
+  <div class="status">NODE: DE-BAY-09 • 185.203.44.19</div>
+  <div class="status">OTURUM: <span id="uptime">00:00:00</span></div>
+ </div>
+</header>
+
+<section class="panel" id="login">
+ <h2>01 / OPERATÖR GİRİŞİ</h2>
+ <p class="muted">Operatör kısmına adınızı yazın.</p>
+ <input id="operator" placeholder="Adınızı yazın" maxlength="50" autocomplete="off">
+ <button type="button" onclick="next()">DEVAM ET</button>
+</section>
+
+<section class="panel hidden" id="targetStep">
+ <h2>02 / HEDEF TANIMLAMA</h2>
+ <p id="welcome"></p>
+ <input id="target" placeholder="Hedef adı ve soyadı" maxlength="60" autocomplete="off" oninput="hideTargetError()">
+ <button type="button" onclick="openSystem()">HEDEF PANELİNİ AÇ</button>
+ <div id="targetError" class="error-msg hidden">Hedef oluşturulmadı, server sahibiyle iletişime geçin.</div>
+</section>
+
+<main id="dashboard" class="hidden">
+
+<section class="panel">
+ <h2>03 / HEDEF PROFİLİ</h2>
+
+ <div class="avatar">
+  <img id="targetAvatar"
+       src="https://r.resimlink.com/uFmO934G78hv.jpg"
+       alt="Hedef görseli"
+       onerror="this.onerror=null;this.src=fallbackAvatarSvg();">
+ </div>
+
+ <div class="meta-list">
+  <p>HEDEF: <strong id="targetName"></strong></p>
+  <p>Anne adı : <strong>Emine Sonkaya</strong></p>
+  <p>Baba adı: <strong>Nihat Sonkaya</strong></p>
+  <p>Doğum: <strong>Samsun/Bafra</strong></p>
+  <p>Köy: <strong>Bafra Dereler Köyü</strong></p>
+  <p>OPERATÖR: <strong id="operatorName"></strong></p>
+  <p>KAYIT NO: <strong>TR-BSG-00927</strong></p>
+  <p>İL / İLÇE: <strong>Samsun / Bafra</strong></p>
+  <p>SON SİNYAL: <strong id="lastSignal">AZ ÖNCE</strong></p>
+  <p>BAĞLANTI DURUMU: <strong>AKTİF</strong></p>
+ </div>
+
+ <p id="robotStatus" class="muted hidden">Çözümleniyor...</p>
+ <button type="button" id="robotBtn" onclick="showRobot()">ROBOT RESMİNİ GÖSTER</button>
+
+ <div id="robotBox" class="hidden">
+  <img id="robot" alt="Robot görseli">
+  <a class="btn hidden" id="download" href="#" download="basgan-robot.png">
+   ROBOT RESMİNİ İNDİR
+  </a>
+ </div>
+</section>
+
+<div class="grid">
+
+<section class="panel">
+ <h2>04 / KONUM RADARI</h2>
+ <p>HEDEF ADRESİ: Bayreuther Str. 6, 95339 Neuenmarkt</p>
+ <p>BÖLGE: Neuenmarkt, Bavaria</p>
+ <p class="muted" id="coordReadout">Koordinat sorgusu bekleniyor...</p>
+
+ <div class="radar">
+  <div class="sweep"></div>
+  <div id="radarPin" class="pin hidden"></div>
+ </div>
+
+ <button type="button" onclick="locate()">KONUM BUL</button>
+
+ <div id="mapBox" class="hidden">
+  <p>✓ HEDEF KONUMU SABİTLENDİ</p>
+  <div class="map">
+   <div id="mapRing" class="target-ring"></div>
+   <div id="mapPin" class="pin"></div>
+   <div class="maplabel" id="mapLabel">50.09420° N, 11.59480° E • BAYREUTHER STR. 6</div>
+   <div class="mapscale">ÖLÇEK: 250m</div>
+  </div>
+  <a class="btn" id="extMapLink"
+     href="https://share.google/FILPD1egCHj9uXEQK"
+     target="_blank"
+     rel="noopener noreferrer">
+   HARİTADA AÇ (BAYREUTHER STR. 6)
+  </a>
+ </div>
+</section>
+
+<section class="panel">
+ <h2>05 / SMS BOMBER</h2>
+ <p class="muted">Paket gönderim kontrol modülü</p>
+
+ <button type="button" class="danger" onclick="openSMS()">
+  SMS BOMBER MODÜLÜ
+ </button>
+
+ <div id="smsBox" class="hidden">
+
+  <input id="number"
+         placeholder="Hedef numara (yabancı numara dahil, örn. +4915123456789)"
+         inputmode="tel"
+         autocomplete="off"
+         oninput="checkNumber()">
+
+  <select id="amount">
+   <option value="50000">50.000 SMS</option>
+   <option value="100000">100.000 SMS</option>
+   <option value="200000">200.000 SMS</option>
+   <option value="300000">300.000 SMS</option>
+   <option value="400000">400.000 SMS</option>
+   <option value="500000">500.000 SMS</option>
+  </select>
+
+  <button type="button" id="startBtn" class="danger"
+          disabled onclick="startSMS()">
+   SMS SPAM BAŞLAT
+  </button>
+
+  <div class="bar">
+   <div class="fill" id="progress"></div>
+  </div>
+
+  <p id="percent" class="muted">BEKLENİYOR...</p>
+ </div>
+</section>
+
+</div>
+
+<section class="panel">
+ <h2>05.5 / YAYINCI MODU</h2>
+ <p class="muted">Yayın saatlerinizi girin, o saatlerde otomatik sistem devreye girecektir.</p>
+
+ <div class="grid">
+  <div>
+   <p class="muted">Yayın Başlangıç Saati</p>
+   <input type="time" id="streamStart">
+  </div>
+  <div>
+   <p class="muted">Yayın Bitiş Saati</p>
+   <input type="time" id="streamEnd">
+  </div>
+ </div>
+
+ <button type="button" onclick="toggleBroadcaster()">YAYINCI MODUNU AKTİFLEŞTİR / GÜNCELLE</button>
+ <button type="button" class="danger hidden" id="stopBroadcasterBtn" onclick="stopBroadcaster()">YAYINCI MODUNU KAPAT</button>
+ <div id="broadcasterStatus" class="info-msg hidden"></div>
+</section>
+
+<section class="panel">
+ <div class="panel-head">
+  <h2>06 / CANLI TERMİNAL</h2>
+  <button type="button" class="btn-sm" onclick="clearLogs()">LOG TEMİZLE</button>
+ </div>
+ <div class="terminal" id="terminal">
+  <div>[SYSTEM] Basgan Hack System başlatıldı.</div>
+  <div>[AUTH] Şifreli kanal kuruldu (TLS 1.3 / AES-256).</div>
+ </div>
+ <button type="button" onclick="finish()">GÖREVİ TAMAMLA</button>
+</section>
+
+</main>
+
+<footer>
+ BASGAN SYSTEM © 2026 • TACTICAL INTERFACE
+</footer>
+
+</div>
+
+<div class="overlay hidden" id="reveal">
+ <div class="modal">
+  <div class="badge">STATUS // 200 OK</div>
+  <h1>GÖREV TAMAMLANDI</h1>
+  <p id="summaryTarget" class="muted"></p>
+  <p>Tüm modül işlemleri başarıyla tamamlandı.<br>
+  Oturum kaydı kapatılmaya hazır.</p>
+  <p class="muted">BASGAN HACK SYSTEM</p>
+  <button type="button" onclick="openSummaryModal()">GÖREV ÖZETİ</button>
+  <button type="button" onclick="resetOperation()">YENİ OPERASYON</button>
+ </div>
+</div>
+
+<div class="overlay overlay-top hidden" id="summaryModal" onclick="if(event.target===this) closeSummaryModal()">
+ <div class="modal modal-wide">
+  <div class="panel-head">
+   <div class="badge">OPERASYON RAPORU</div>
+   <button type="button" class="btn-sm" onclick="closeSummaryModal()">KAPAT</button>
+  </div>
+  <h2 style="margin-top:12px">YAPILAN İŞLEMLER ÖZETİ</h2>
+  <div class="summary-grid" id="summaryDetails"></div>
+  <p class="muted" style="margin:10px 0 6px">İŞLEM KAYITLARI:</p>
+  <div class="summary-log" id="summaryActions"></div>
+  <button type="button" onclick="closeSummaryModal()">GERİ DÖN</button>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const ROBOT_URL="https://r.resimlink.com/_gWm9FCa7GuU.png";
+const FIXED_LAT="50.09420";
+const FIXED_LNG="11.59480";
+const ALLOWED_TARGET="vedat sonkaya";
+
+let running=false;
+let robotLoading=false;
+let smsTimer=null;
+let locationTimers=[];
+let robotTimers=[];
+let revealTimer=null;
+let uptimeTimer=null;
+let broadcasterTimer=null;
+let uptimeSeconds=0;
+let currentOperator="";
+let currentTarget="";
+
+let broadcasterEnabled=false;
+let broadcasterAutoEngaged=false;
+let streamStartTime="";
+let streamEndTime="";
+
+const actionHistory=[];
+const sessionStats={
+ robotRendered:false,
+ locationLocked:false,
+ smsCompleted:false,
+ smsTarget:"-",
+ smsCount:"-"
+};
+
+function show(id){ $(id).classList.remove("hidden"); }
+function hide(id){ $(id).classList.add("hidden"); }
+
+function recordAction(text){
+ const time=new Date().toLocaleTimeString("tr-TR");
+ actionHistory.push("["+time+"] "+text);
+}
+
+function log(message){
+ const line=document.createElement("div");
+ const time=new Date().toLocaleTimeString("tr-TR");
+ line.textContent="["+time+"] "+message;
+ $("terminal").appendChild(line);
+ $("terminal").scrollTop=$("terminal").scrollHeight;
+ if($("lastSignal")) $("lastSignal").textContent=time;
+ actionHistory.push("["+time+"] "+message);
+}
+
+function clearLogs(){
+ $("terminal").innerHTML="";
+ const line=document.createElement("div");
+ const time=new Date().toLocaleTimeString("tr-TR");
+ line.textContent="["+time+"] Terminal ekranı temizlendi (arşiv korundu).";
+ $("terminal").appendChild(line);
+}
+
+function formatDuration(sec){
+ const h=String(Math.floor(sec/3600)).padStart(2,"0");
+ const m=String(Math.floor((sec%3600)/60)).padStart(2,"0");
+ const s=String(sec%60).padStart(2,"0");
+ return h+":"+m+":"+s;
+}
+
+function startUptime(){
+ if(uptimeTimer) return;
+ uptimeTimer=setInterval(()=>{
+  uptimeSeconds++;
+  $("uptime").textContent=formatDuration(uptimeSeconds);
+  if(uptimeSeconds%4===0){
+   const ms=Math.floor(19+Math.random()*14);
+   $("pingVal").textContent=ms+" ms";
+  }
+ },1000);
+}
+
+function fallbackAvatarSvg(){
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+  <rect width="140" height="140" fill="#030b06"/>
+  <circle cx="70" cy="52" r="24" fill="none" stroke="#00ff91" stroke-width="2"/>
+  <path d="M28 118 Q70 84 112 118" fill="none" stroke="#00ff91" stroke-width="2"/>
+ </svg>`;
+ return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+
+function fallbackRobotSvg(){
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" viewBox="0 0 500 500">
+  <rect width="500" height="500" fill="#030b06"/>
+  <g fill="none" stroke="#00ff91" stroke-width="2">
+   <path d="M100 400 Q30 150 250 30 Q470 150 400 400Z"/>
+   <path d="M140 190 L250 115 L360 190 L335 335 L250 400 L165 335Z"/>
+   <path d="M150 210 L220 235 L195 260 L150 240Z"/>
+   <path d="M350 210 L280 235 L305 260 L350 240Z"/>
+   <path d="M215 320 H285 M250 250 V290"/>
+  </g>
+  <text x="250" y="465" fill="#00ff91" font-family="monospace" font-size="18" text-anchor="middle">BASGAN // ROBOT MODULE</text>
+ </svg>`;
+ return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+
+function next(){
+ const name=$("operator").value.trim();
+ if(!name){ $("operator").focus(); return; }
+ currentOperator=name;
+ $("operatorName").textContent=name;
+ recordAction("Operatör girişi yapıldı: "+currentOperator);
+ hide("login");
+ show("targetStep");
+ $("welcome").textContent="HOŞ GELDİN, "+name+" — Hedef kişinin adını ve soyadını gir.";
+ $("target").focus();
+}
+
+function hideTargetError(){
+ hide("targetError");
+}
+
+function openSystem(){
+ const rawName=$("target").value.trim();
+ if(!rawName){ $("target").focus(); return; }
+ const normalized=rawName.toLowerCase().replace(/\s+/g," ");
+ if(normalized!==ALLOWED_TARGET){
+  show("targetError");
+  recordAction("Yetkisiz hedef sorgusu reddedildi: "+rawName);
+  $("target").focus();
+  return;
+ }
+ hide("targetError");
+ currentTarget="Vedat Sonkaya";
+ $("targetName").textContent=currentTarget;
+ hide("targetStep");
+ show("dashboard");
+ startUptime();
+ log("Operatör oturumu aktif: "+currentOperator);
+ log("Hedef kaydı açıldı: "+currentTarget+" (Kayıt No: TR-BSG-00927)");
+ log("Profil, radar ve SMS modülleri hazır.");
+}
+
+async function prepareDownload(url){
+ const dl=$("download");
+ dl.href=url;
+ dl.download="basgan-robot.png";
+ try{
+  const res=await fetch(url,{mode:"cors"});
+  if(!res.ok) throw new Error("fetch failed");
+  const blob=await res.blob();
+  const blobUrl=URL.createObjectURL(blob);
+  dl.href=blobUrl;
+  const ext=blob.type.includes("svg")?"svg":"png";
+  dl.download="basgan-robot."+ext;
+ }catch{
+  dl.href=url;
+  dl.download="basgan-robot.png";
+ }
+}
+
+function clearRobotTimers(){
+ robotTimers.forEach(t=>clearTimeout(t));
+ robotTimers=[];
+}
+
+function showRobot(){
+ if(robotLoading) return;
+ robotLoading=true;
+ clearRobotTimers();
+ $("robotBtn").disabled=true;
+ const img=$("robot");
+ img.classList.remove("visible");
+ hide("download");
+ show("robotBox");
+ show("robotStatus");
+
+ $("robotStatus").textContent="Çözümleniyor...";
+ log("Robot görseli çözümleniyor...");
+
+ let resolvedSrc=ROBOT_URL;
+ let useFallback=false;
+
+ const probe=new Image();
+ probe.onload=function(){
+  resolvedSrc=ROBOT_URL;
+ };
+ probe.onerror=function(){
+  useFallback=true;
+  resolvedSrc=fallbackRobotSvg();
+ };
+ probe.src=ROBOT_URL;
+
+ robotTimers.push(setTimeout(()=>{
+  $("robotStatus").textContent="Görsel verisi çözülüyor...";
+  log("Görsel verisi çözülüyor...");
+ },900));
+
+ robotTimers.push(setTimeout(()=>{
+  $("robotStatus").textContent="Piksel katmanları açılıyor...";
+  img.src=resolvedSrc;
+  prepareDownload(resolvedSrc);
+  if(useFallback){
+   $("download").download="basgan-robot.svg";
+  }
+  requestAnimationFrame(()=>{
+   requestAnimationFrame(()=>{
+    img.classList.add("visible");
+   });
+  });
+ },1800));
+
+ robotTimers.push(setTimeout(()=>{
+  $("robotStatus").textContent="Robot görseli hazır.";
+  show("download");
+  robotLoading=false;
+  $("robotBtn").disabled=false;
+  sessionStats.robotRendered=true;
+  log(useFallback?"Yedek robot görseli açıldı.":"Robot görseli açıldı.");
+ },3900));
+}
+
+function clearLocationTimers(){
+ locationTimers.forEach(t=>clearTimeout(t));
+ locationTimers=[];
+}
+
+function locate(){
+ clearLocationTimers();
+ hide("mapBox");
+ hide("radarPin");
+ $("coordReadout").textContent="Adres kaydı doğrulanıyor...";
+ log("Konum sorgusu başlatıldı: Bayreuther Str. 6, 95339 Neuenmarkt");
+
+ locationTimers.push(setTimeout(()=>{
+  $("coordReadout").textContent="Bölge hücresi eşleştirildi (Neuenmarkt, Bavaria)...";
+  log("Bölge hücresi doğrulandı: Neuenmarkt, Bavaria.");
+ },800));
+
+ locationTimers.push(setTimeout(()=>{
+  $("coordReadout").textContent="Koordinat verisi kilitleniyor...";
+  log("Koordinat kilidi alınıyor...");
+ },1600));
+
+ locationTimers.push(setTimeout(()=>{
+  show("radarPin");
+  show("mapBox");
+  sessionStats.locationLocked=true;
+  $("coordReadout").textContent="Sabit koordinat: "+FIXED_LAT+"° N, "+FIXED_LNG+"° E";
+  $("mapLabel").textContent=FIXED_LAT+"° N, "+FIXED_LNG+"° E • BAYREUTHER STR. 6";
+  log("Konum sabitlendi: "+FIXED_LAT+"° N, "+FIXED_LNG+"° E (Bayreuther Str. 6, 95339 Neuenmarkt).");
+ },2400));
+}
+
+function openSMS(){
+ show("smsBox");
+ $("number").focus();
+ log("SMS Bomber modülü açıldı.");
+}
+
+function normalizePhoneInput(val){
+ return val.replace(/[^\d+\-\s()]/g,"");
+}
+
+function digitsOnly(val){
+ return val.replace(/\D/g,"");
+}
+
+function checkNumber(){
+ $("number").value=normalizePhoneInput($("number").value);
+ const digits=digitsOnly($("number").value);
+ $("startBtn").disabled=running||digits.length<7;
+}
+
+function startSMS(){
+ if(running) return;
+ const rawNum=$("number").value.trim();
+ if(digitsOnly(rawNum).length<7) return;
+
+ running=true;
+ $("startBtn").disabled=true;
+ $("amount").disabled=true;
+ $("number").disabled=true;
+ $("progress").style.width="0%";
+ $("percent").textContent="BAŞLATILIYOR... %0";
+
+ const total=Number($("amount").value);
+ const duration=24000;
+ const start=performance.now();
+ let lastStage=-1;
+ const stageMessages=[
+  "Sunucu havuzu bağlanıyor...",
+  "Kuyruk paketleri hazırlanıyor...",
+  "Taşıyıcı doğrulaması yapılıyor...",
+  "Paket akışı yavaş şekilde sürüyor..."
+ ];
+
+ log("Hedef numara ["+rawNum+"] için "+total.toLocaleString("tr-TR")+" SMS akışı başlatıldı.");
+
+ smsTimer=setInterval(()=>{
+  const elapsed=performance.now()-start;
+  const linear=Math.min(elapsed/duration,1);
+  const eased=linear<.5
+   ? 2*linear*linear
+   : 1-Math.pow(-2*linear+2,2)/2;
+  const jitter=linear<1 ? (Math.random()-.5)*.008 : 0;
+  const ratio=Math.min(Math.max(eased+jitter,0),1);
+  const percent=linear>=1 ? 100 : Math.min(99,Math.floor(ratio*100));
+
+  $("progress").style.width=percent+"%";
+  $("percent").textContent="GÖNDERİM İLERLEMESİ: %"+percent;
+
+  const stage=Math.min(Math.floor(linear*4),3);
+  if(stage!==lastStage && linear<1){
+   lastStage=stage;
+   log(stageMessages[stage]+" (%"+percent+")");
+  }
+
+  if(linear>=1){
+   clearInterval(smsTimer);
+   running=false;
+   $("amount").disabled=false;
+   $("number").disabled=false;
+   checkNumber();
+   $("progress").style.width="100%";
+   $("percent").textContent="SMS SPAM GÖNDERİLDİ (%100)";
+   sessionStats.smsCompleted=true;
+   sessionStats.smsTarget=rawNum;
+   sessionStats.smsCount=total.toLocaleString("tr-TR")+" SMS";
+   log("✓ SMS spam gönderildi ("+total.toLocaleString("tr-TR")+" paket işlendi).");
+   revealTimer=setTimeout(finish,1800);
+  }
+ },350);
+}
+
+function timeToMinutes(hhmm){
+ if(!hhmm || !hhmm.includes(":")) return null;
+ const [h,m]=hhmm.split(":").map(Number);
+ if(Number.isNaN(h) || Number.isNaN(m)) return null;
+ return h*60+m;
+}
+
+function isNowInWindow(startStr,endStr){
+ const now=new Date();
+ const cur=now.getHours()*60+now.getMinutes();
+ const s=timeToMinutes(startStr);
+ const e=timeToMinutes(endStr);
+ if(s===null || e===null) return false;
+ if(s===e) return true;
+ if(s<e) return cur>=s && cur<=e;
+ return cur>=s || cur<=e;
+}
+
+function checkBroadcasterSchedule(){
+ if(!broadcasterEnabled) return;
+ const activeNow=isNowInWindow(streamStartTime,streamEndTime);
+ if(activeNow){
+  $("broadcasterStatus").textContent="YAYINCI MODU AKTİF • Saat aralığı ("+streamStartTime+" - "+streamEndTime+") içinde otomatik sistem devrede.";
+  if(!broadcasterAutoEngaged){
+   broadcasterAutoEngaged=true;
+   log("YAYINCI MODU: Yayın saati ("+streamStartTime+" - "+streamEndTime+") başladı, otomatik sistem devreye girdi.");
+  }
+ }else{
+  $("broadcasterStatus").textContent="YAYINCI MODU BEKLEMEDE • Planlanan saat: "+streamStartTime+" - "+streamEndTime+". O saatlerde otomatik sistem devreye girecektir.";
+  if(broadcasterAutoEngaged){
+   broadcasterAutoEngaged=false;
+   log("YAYINCI MODU: Planlanan yayın saati sona erdi, bekleme moduna geçildi.");
+  }
+ }
+}
+
+function toggleBroadcaster(){
+ const s=$("streamStart").value;
+ const e=$("streamEnd").value;
+ if(!s || !e){
+  show("broadcasterStatus");
+  $("broadcasterStatus").textContent="Lütfen yayın başlangıç ve bitiş saatini girin.";
+  return;
+ }
+ streamStartTime=s;
+ streamEndTime=e;
+ broadcasterEnabled=true;
+ broadcasterAutoEngaged=false;
+ show("broadcasterStatus");
+ show("stopBroadcasterBtn");
+ clearInterval(broadcasterTimer);
+ log("Yayıncı modu ayarlandı ("+streamStartTime+" - "+streamEndTime+"). Belirtilen saatlerde otomatik sistem devreye girecektir.");
+ checkBroadcasterSchedule();
+ broadcasterTimer=setInterval(checkBroadcasterSchedule,5000);
+}
+
+function stopBroadcaster(){
+ broadcasterEnabled=false;
+ broadcasterAutoEngaged=false;
+ clearInterval(broadcasterTimer);
+ broadcasterTimer=null;
+ hide("stopBroadcasterBtn");
+ $("broadcasterStatus").textContent="Yayıncı modu kapatıldı.";
+ log("Yayıncı modu devre dışı bırakıldı.");
+}
+
+function finish(){
+ clearInterval(smsTimer);
+ clearLocationTimers();
+ clearRobotTimers();
+ clearTimeout(revealTimer);
+ running=false;
+ robotLoading=false;
+ recordAction("Görev tamamlandı ekranına geçildi.");
+ $("summaryTarget").textContent=
+  (currentTarget?("Hedef: "+currentTarget+" • "):"")+"Operatör: "+(currentOperator||"Bilinmiyor");
+ show("reveal");
+}
+
+function resetOperation(){
+ clearInterval(smsTimer);
+ clearLocationTimers();
+ clearRobotTimers();
+ clearTimeout(revealTimer);
+ running=false;
+ robotLoading=false;
+
+ currentTarget="";
+ $("target").value="";
+ hide("targetError");
+
+ $("progress").style.width="0%";
+ $("percent").textContent="BEKLENİYOR...";
+ $("number").value="";
+ $("startBtn").disabled=true;
+
+ hide("mapBox");
+ hide("radarPin");
+ $("coordReadout").textContent="Koordinat sorgusu bekleniyor...";
+
+ $("robot").classList.remove("visible");
+ $("robot").removeAttribute("src");
+ hide("robotBox");
+ hide("robotStatus");
+ hide("download");
+
+ hide("summaryModal");
+ hide("reveal");
+ hide("dashboard");
+ hide("targetStep");
+ show("login");
+
+ $("operator").value=currentOperator;
+ $("operator").focus();
+ recordAction("Yeni operasyon başlatıldı; başlangıç ekranına dönüldü.");
+}
+
+function openSummaryModal(){
+ const details=$("summaryDetails");
+ details.innerHTML="";
+ const broadcasterText=broadcasterEnabled
+  ?(streamStartTime+" - "+streamEndTime+(broadcasterAutoEngaged?" (Devrede)":" (Beklemede)"))
+  :"Kapalı";
+
+ const rows=[
+  ["Operatör",currentOperator||"-"],
+  ["Hedef",currentTarget||"-"],
+  ["Oturum Süresi",formatDuration(uptimeSeconds)],
+  ["Robot Görseli",sessionStats.robotRendered?"Çözümlendi ve açıldı":"Çalıştırılmadı"],
+  ["Konum Radarı",sessionStats.locationLocked?"Sabitlendi (Bayreuther Str. 6)":"Sorgulanmadı"],
+  ["SMS Modülü",sessionStats.smsCompleted?(sessionStats.smsTarget+" → "+sessionStats.smsCount):"Başlatılmadı"],
+  ["Yayıncı Modu",broadcasterText]
+ ];
+ rows.forEach(([label,val])=>{
+  const row=document.createElement("div");
+  row.innerHTML="<strong>"+label+":</strong> "+val;
+  details.appendChild(row);
+ });
+
+ const list=$("summaryActions");
+ list.innerHTML="";
+ const items=actionHistory.length?actionHistory:["Henüz kayıtlı işlem yok."];
+ items.forEach(entry=>{
+  const div=document.createElement("div");
+  div.textContent=entry;
+  list.appendChild(div);
+ });
+
+ show("summaryModal");
+}
+
+function closeSummaryModal(){
+ hide("summaryModal");
+}
+
+$("operator").addEventListener("keydown",e=>{ if(e.key==="Enter") next(); });
+$("target").addEventListener("keydown",e=>{ if(e.key==="Enter") openSystem(); });
+
+const canvas=$("matrix");
+const ctx=canvas.getContext("2d");
+let drops=[];
+
+function resize(){
+ canvas.width=innerWidth;
+ canvas.height=innerHeight;
+ drops=Array(Math.ceil(canvas.width/18)).fill(1);
+}
+resize();
+window.addEventListener("resize",resize);
+
+setInterval(()=>{
+ ctx.fillStyle="rgba(3,8,6,.12)";
+ ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle="#00ff91";
+ ctx.font="14px monospace";
+
+ drops.forEach((y,i)=>{
+  const chars="01BASGANアイウエオ";
+  const char=chars[Math.floor(Math.random()*chars.length)];
+  ctx.fillText(char,i*18,y*18);
+  if(y*18>canvas.height&&Math.random()>.975) drops[i]=0;
+  drops[i]++;
+ });
+},55);
+</script>
+
+</body>
+</html>
